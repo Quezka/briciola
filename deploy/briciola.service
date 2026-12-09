@@ -1,0 +1,20 @@
+[Unit]
+Description=Briciola server (accounts + sync)
+After=network.target
+
+[Service]
+User=briciola
+Group=briciola
+WorkingDirectory=/opt/briciola/server
+Environment=BRICIOLA_DB=/var/lib/briciola/briciola.db
+ExecStart=/usr/bin/python3 -m briciola_server serve --host 127.0.0.1 --port 8091
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/briciola
+StateDirectory=briciola
+
+[Install]
+WantedBy=multi-user.target

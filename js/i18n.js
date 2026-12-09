@@ -1,5 +1,18 @@
 // italian first ; english second ; key = italian text
 const EN = {
+  "Crea il tuo account con il codice invito.": "Create your account with the invite code.", "Accedi al tuo account.": "Log in to your account.",
+  "Codice invito": "Invite code", "Nome utente": "Username", "Password": "Password", "Crea account": "Create account", "Entra": "Log in",
+  "Ho già un account": "I already have an account", "Ho un codice invito": "I have an invite code", "Fatto da": "Made by",
+  "Sei offline. Collegati per accedere.": "You're offline. Connect to log in.", "Account": "Account", "Accesso come": "Logged in as",
+  "I dati sono salvati nel tuo account e su questo telefono, anche offline.": "Your data is saved in your account and on this phone, offline too.",
+  "Cambia password": "Change password", "Password attuale": "Current password", "Nuova password": "New password",
+  "Password cambiata.": "Password changed.", "Esci": "Log out", "Uscire? I dati restano nel tuo account.": "Log out? Your data stays in your account.",
+  "Nome utente o password sbagliati.": "Wrong username or password.", "Troppi tentativi. Riprova tra qualche minuto.": "Too many tries. Try again in a few minutes.",
+  "Codice invito non valido o già usato.": "Invite code not valid or already used.", "Nome utente già preso.": "Username already taken.",
+  "Nome utente: 3-32 caratteri, lettere minuscole, numeri, punto, trattino.": "Username: 3-32 characters, lowercase letters, digits, dot, dash.",
+  "La password deve avere almeno 10 caratteri.": "The password needs at least 10 characters.", "La password non deve contenere il nome utente.": "The password must not contain the username.",
+  "Password attuale sbagliata.": "Current password is wrong.", "Accedi di nuovo.": "Log in again.", "Errore del server.": "Server error.",
+  "Elemento troppo grande (foto?).": "Item too large (photo?).",
   "Oggi": "Today", "Ricette": "Recipes", "Progressi": "Progress", "Profilo": "Profile",
   "Colazione": "Breakfast", "Pranzo": "Lunch", "Cena": "Dinner", "Spuntini": "Snacks",
   "kcal rimaste": "kcal left", "kcal in più": "kcal over", "Mangiate": "Eaten", "Obiettivo": "Goal",
