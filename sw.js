@@ -1,5 +1,5 @@
 // offline shell: cache-first for own files ; food catalogue = network only
-const CACHE = "briciola-v2";
+const CACHE = "briciola-v3";
 const SHELL = ["./", "index.html", "style.css", "manifest.webmanifest", "js/app.js", "js/db.js", "js/i18n.js", "js/nutrition.js", "js/data.js", "js/off.js", "js/sync.js",
   "icons/icon.svg", "favicon.ico", "icons/icon-32.png", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 
@@ -15,13 +15,14 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   // api = always network (never cached: private, live)
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
-  // own files: cached copy now, fresh copy for next time
+  // own files: network first (updates show at once), cached copy when offline
   e.respondWith(caches.open(CACHE).then(async (c) => {
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const fresh = fetch(e.request).then((res) => {
+    try {
+      const res = await fetch(e.request, { cache: "no-cache" });
       if (res.ok) c.put(e.request, res.clone());
       return res;
-    }).catch(() => hit);
-    return hit || fresh;
+    } catch {
+      return (await c.match(e.request, { ignoreSearch: true })) || Response.error();
+    }
   }));
 });
