@@ -1,5 +1,5 @@
 // open food facts: free open data, no key ; nothing about the user is sent
-import { parseProduct } from "./nutrition.js";
+import { parseProduct } from "./nutrition.js?v=4";
 
 const BASE = "https://world.openfoodfacts.org";
 const FIELDS = "code,product_name,product_name_it,product_name_en,brands,nutriments,serving_quantity";

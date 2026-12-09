@@ -1,10 +1,10 @@
 // briciola: ui ; one module, hash pages, event delegation on data-act
-import { db, uid, useAccount, whenWritten } from "./db.js";
-import { account, startSync, syncNow, syncSoon, syncEvents } from "./sync.js";
+import { db, uid, useAccount, whenWritten } from "./db.js?v=4";
+import { account, startSync, syncNow, syncSoon, syncEvents } from "./sync.js?v=4";
 import { t, setLang, getLang } from "./i18n.js";
-import * as N from "./nutrition.js";
-import { STARTERS, starterRecipe, basicFoods } from "./data.js";
-import { searchOnline, byBarcode } from "./off.js";
+import * as N from "./nutrition.js?v=4";
+import { STARTERS, starterRecipe, basicFoods } from "./data.js?v=4";
+import { searchOnline, byBarcode } from "./off.js?v=4";
 
 const MEALS = [["colazione", "Colazione"], ["pranzo", "Pranzo"], ["cena", "Cena"], ["spuntini", "Spuntini"]];
 const ACTIVITY = [[1.2, "Quasi sempre seduta"], [1.375, "Un po' di sport"], [1.55, "Attiva"], [1.725, "Molto attiva"]];
