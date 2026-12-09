@@ -121,3 +121,73 @@ def serve(accounts, sync, host="127.0.0.1", port=8091, secure_cookie=True, stati
     server = ThreadingHTTPServer((host, port), make_handler(accounts, sync, secure_cookie, static_dir))
     server.daemon_threads = True
     server.serve_forever()
+
+
+def make_admin_handler(accounts: Accounts, token: str):
+    """invite admin api (same shape as quire-server /v1/admin/invites) ; lan only, bearer token ; for dash.quezka.uk"""
+    import hmac
+    import re
+
+    want = ("Bearer " + token).encode()
+    one = re.compile(r"^/v1/admin/invites/([0-9a-f]{10})$")
+
+    class Admin(BaseHTTPRequestHandler):
+        server_version = "briciola-admin"
+        sys_version = ""
+
+        def log_message(self, fmt, *args):
+            pass
+
+        def _send(self, status, body):
+            data = json.dumps(body, ensure_ascii=False).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _ok(self):
+            if hmac.compare_digest(self.headers.get("Authorization", "").encode(), want):
+                return True
+            self._send(401, {"error": "unauthorized"})
+            return False
+
+        def do_GET(self):
+            if not self._ok():
+                return
+            if self.path == "/v1/admin/invites":
+                return self._send(200, {"invites": accounts.invites()})
+            self._send(404, {"error": "not found"})
+
+        def do_POST(self):
+            if not self._ok():
+                return
+            if self.path != "/v1/admin/invites":
+                return self._send(404, {"error": "not found"})
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 4096)) or b"{}")
+                note, days = body.get("note", ""), body.get("days", 7)
+                if not isinstance(note, str) or len(note) > 80 or not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 90:
+                    raise ValueError
+            except (ValueError, AttributeError):
+                return self._send(400, {"error": "bad request"})
+            self._send(200, accounts.invite(note.strip(), days))
+
+        def do_DELETE(self):
+            if not self._ok():
+                return
+            m = one.match(self.path)
+            if m and accounts.revoke(m.group(1)):
+                return self._send(200, {"ok": True})
+            self._send(404, {"error": "not found"})
+
+    return Admin
+
+
+def serve_admin(accounts, token, host, port):
+    import threading
+    server = ThreadingHTTPServer((host, port), make_admin_handler(accounts, token))
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()

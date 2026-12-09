@@ -2,6 +2,7 @@
 import hashlib
 import json
 import secrets
+import datetime
 import time
 from typing import Protocol
 
@@ -15,8 +16,10 @@ class Store(Protocol):
     def add_user(self, username: str, password_hash: str, invite: str) -> int: ...
     def set_password(self, user_id: int, password_hash: str) -> None: ...
     def users(self) -> list[dict]: ...
-    def add_invite(self, code: str, note: str) -> None: ...
-    def take_invite(self, code: str) -> bool: ...
+    def add_invite(self, invite_id: str, code: str, note: str, expires: float | None) -> None: ...
+    def take_invite(self, code: str, username: str, now: float) -> bool: ...
+    def invites(self) -> list[dict]: ...
+    def revoke_invite(self, invite_id: str, now: float) -> bool: ...
     def add_session(self, token_hash: str, user_id: int, expires: float) -> None: ...
     def session_user(self, token_hash: str, now: float) -> dict | None: ...
     def drop_session(self, token_hash: str) -> None: ...
@@ -38,22 +41,41 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _iso(ts):
+    if ts is None:
+        return None
+    return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
 class Accounts:
     def __init__(self, store: Store, hasher: Hasher, clock=time.time):
         self.store, self.hasher, self.clock = store, hasher, clock
         self._fails: dict[str, list[float]] = {}
 
-    def invite(self, note: str = "") -> str:
-        code = domain.new_invite()
-        self.store.add_invite(code, note)
-        return code
+    def invite(self, note: str = "", days: int | None = None) -> dict:
+        code, invite_id = domain.new_invite(), domain.new_invite_id()
+        expires = self.clock() + days * 86400 if days else None
+        self.store.add_invite(invite_id, code, note, expires)
+        return {"id": invite_id, "code": code, "note": note, "expires_at": _iso(expires)}
+
+    def invites(self) -> list[dict]:
+        now, out = self.clock(), []
+        for r in self.store.invites():
+            status = ("used" if r["used"] else "revoked" if r["revoked"]
+                      else "expired" if r["expires"] and r["expires"] <= now else "pending")
+            out.append({"id": r["id"], "note": r["note"] or "", "status": status, "created_at": _iso(r["created"]),
+                        "expires_at": _iso(r["expires"]), "used_by": r["used_by"], "used_at": _iso(r["used_at"])})
+        return out
+
+    def revoke(self, invite_id: str) -> bool:
+        return self.store.revoke_invite(invite_id, self.clock())
 
     def sign_up(self, invite: str, username: str, password: str) -> str:
         name = domain.clean_username(username)
         domain.check_password(password, name)
         if self.store.user(name):
             raise domain.Invalid("Nome utente già preso.")
-        if not self.store.take_invite((invite or "").strip().lower()):
+        if not self.store.take_invite((invite or "").strip().lower(), name, self.clock()):
             raise domain.Invalid("Codice invito non valido o già usato.")
         user_id = self.store.add_user(name, self.hasher.hash(password), invite.strip().lower())
         return self._session(user_id)

@@ -57,7 +57,7 @@ class ArchitectureTest(unittest.TestCase):
 class AccountsTest(unittest.TestCase):
     def test_invite_signup_login(self):
         store, acc, _, _ = setup()
-        code = acc.invite("luky")
+        code = acc.invite("luky")["code"]
         with self.assertRaises(domain.Invalid):
             acc.sign_up("nope", "luky", "una password lunga")
         token = acc.sign_up(code.upper(), "Luky", "una password lunga")
@@ -78,7 +78,7 @@ class AccountsTest(unittest.TestCase):
 
     def test_throttle_and_expiry(self):
         _, acc, _, clock = setup()
-        token = acc.sign_up(acc.invite(), "luky", "una password lunga")
+        token = acc.sign_up(acc.invite()["code"], "luky", "una password lunga")
         for _ in range(5):
             with self.assertRaises(Denied):
                 acc.log_in("luky", "sbagliata!!")
@@ -92,7 +92,7 @@ class AccountsTest(unittest.TestCase):
 
     def test_password_change_drops_other_sessions(self):
         _, acc, _, _ = setup()
-        other = acc.sign_up(acc.invite(), "luky", "una password lunga")
+        other = acc.sign_up(acc.invite()["code"], "luky", "una password lunga")
         user = acc.who(other)
         fresh = acc.change_password(user, "una password lunga", "un'altra password")
         with self.assertRaises(Denied):
@@ -103,8 +103,8 @@ class AccountsTest(unittest.TestCase):
 class SyncTest(unittest.TestCase):
     def test_two_devices_and_users(self):
         _, acc, sync, _ = setup()
-        luky = acc.who(acc.sign_up(acc.invite(), "luky", "una password lunga"))
-        you = acc.who(acc.sign_up(acc.invite(), "quezka", "una password lunga"))
+        luky = acc.who(acc.sign_up(acc.invite()["code"], "luky", "una password lunga"))
+        you = acc.who(acc.sign_up(acc.invite()["code"], "quezka", "una password lunga"))
         a = sync.exchange(luky, 0, [{"store": "diary", "key": "1", "data": {"id": "1", "kcal": 300}}])
         self.assertEqual(len(a["changes"]), 1)
         b = sync.exchange(luky, 0, [])  # second phone
@@ -141,7 +141,7 @@ class WebTest(unittest.TestCase):
             return e.code, json.loads(e.read()), None
 
     def test_flow(self):
-        code = self.acc.invite()
+        code = self.acc.invite()["code"]
         self.assertEqual(self.call("/api/me")[0], 401)
         status, body, cookie = self.call("/api/signup", {"invite": code, "username": "luky", "password": "una password lunga"})
         self.assertEqual((status, body["username"]), (200, "luky"))
@@ -157,3 +157,52 @@ class WebTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdminTest(unittest.TestCase):
+    def setUp(self):
+        import threading
+        from http.server import ThreadingHTTPServer
+        from briciola_server.web import make_admin_handler
+        self.dir = tempfile.TemporaryDirectory()
+        self.now = [1_000_000.0]
+        self.acc = Accounts(SqliteStore(self.dir.name + "/t.db"), FastHasher(), clock=lambda: self.now[0])
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), make_admin_handler(self.acc, "t" * 40))
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = "http://127.0.0.1:%d" % self.srv.server_port
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.dir.cleanup()
+
+    def call(self, method, path, body=None, token="t" * 40):
+        import urllib.error
+        import urllib.request
+        req = urllib.request.Request(self.base + path, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def test_invites(self):
+        self.assertEqual(self.call("GET", "/v1/admin/invites", token="wrong")[0], 401)
+        status, made = self.call("POST", "/v1/admin/invites", {"note": "Luky", "days": 7})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.call("POST", "/v1/admin/invites", {"note": "x", "days": 900})[0], 400)
+        _, gone = self.call("POST", "/v1/admin/invites", {"note": "gone", "days": 1})
+        self.assertEqual(self.call("DELETE", "/v1/admin/invites/" + gone["id"])[0], 200)
+        self.assertEqual(self.call("DELETE", "/v1/admin/invites/" + gone["id"])[0], 404)
+        with self.assertRaises(Exception):
+            self.acc.sign_up(gone["code"], "nope", "una password lunga")
+        self.acc.sign_up(made["code"], "luky", "una password lunga")
+        _, late = self.call("POST", "/v1/admin/invites", {"note": "late", "days": 1})
+        self.now[0] += 2 * 86400
+        with self.assertRaises(Exception):
+            self.acc.sign_up(late["code"], "late", "una password lunga")
+        rows = {i["note"]: i for i in self.call("GET", "/v1/admin/invites")[1]["invites"]}
+        self.assertEqual({k: v["status"] for k, v in rows.items()}, {"Luky": "used", "gone": "revoked", "late": "expired"})
+        self.assertEqual(rows["Luky"]["used_by"], "luky")
+        self.assertNotIn("code", rows["Luky"])

@@ -7,7 +7,9 @@ User=briciola
 Group=briciola
 WorkingDirectory=/opt/briciola/server
 Environment=BRICIOLA_DB=/var/lib/briciola/briciola.db
-ExecStart=/usr/bin/python3 -m briciola_server serve --host 127.0.0.1 --port 8091
+# BRICIOLA_ADMIN_TOKEN + BRICIOLA_ADMIN_ARGS (--admin <lan ip>:8092) for dash.quezka.uk invites
+EnvironmentFile=-/etc/briciola.env
+ExecStart=/usr/bin/python3 -m briciola_server serve --host 127.0.0.1 --port 8091 $BRICIOLA_ADMIN_ARGS
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict

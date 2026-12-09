@@ -31,6 +31,17 @@ class SqliteStore:
             self.conn.execute("pragma journal_mode=wal")
             self.conn.execute("pragma foreign_keys=on")
             self.conn.executescript(SCHEMA)
+            self._migrate()
+
+    def _migrate(self):
+        # v2 invites: id + expiry + revoke + who used it (dash admin)
+        have = {r[1] for r in self.conn.execute("pragma table_info(invites)")}
+        for col, decl in (("id", "text"), ("expires", "real"), ("revoked", "integer not null default 0"),
+                          ("used_by", "text"), ("used_at", "real")):
+            if col not in have:
+                self.conn.execute(f"alter table invites add column {col} {decl}")
+        for (code,) in self.conn.execute("select code from invites where id is null").fetchall():
+            self.conn.execute("update invites set id = ? where code = ?", (os.urandom(5).hex(), code))
 
     def _one(self, sql, args=()):
         with self.lock:
@@ -56,11 +67,22 @@ class SqliteStore:
                                      "from users u order by u.username").fetchall()
         return [dict(r) for r in rows]
 
-    def add_invite(self, code, note):
-        self._run("insert into invites (code, note) values (?, ?)", (code, note))
+    def add_invite(self, invite_id, code, note, expires):
+        self._run("insert into invites (id, code, note, expires) values (?, ?, ?, ?)", (invite_id, code, note, expires))
 
-    def take_invite(self, code):
-        return self._run("update invites set used = 1 where code = ? and used = 0", (code,)).rowcount == 1
+    def take_invite(self, code, username, now):
+        return self._run("update invites set used = 1, used_by = ?, used_at = ? where code = ? and used = 0 and revoked = 0 "
+                         "and (expires is null or expires > ?)", (username, now, code, now)).rowcount == 1
+
+    def invites(self):
+        with self.lock:
+            rows = self.conn.execute("select id, note, created, expires, used, used_by, used_at, revoked from invites "
+                                     "order by created desc limit 200").fetchall()
+        return [dict(r) for r in rows]
+
+    def revoke_invite(self, invite_id, now):
+        return self._run("update invites set revoked = 1 where id = ? and used = 0 and revoked = 0 "
+                         "and (expires is null or expires > ?)", (invite_id, now)).rowcount == 1
 
     def add_session(self, token_hash, user_id, expires):
         self._run("insert into sessions values (?, ?, ?)", (token_hash, user_id, expires))

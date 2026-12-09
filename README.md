@@ -44,8 +44,11 @@ On the server (as root):
 ```
 sh /opt/briciola/deploy/install.sh                                   # install or update
 cd /opt/briciola/server && sudo -u briciola BRICIOLA_DB=/var/lib/briciola/briciola.db python3 -m briciola_server invite "for Luky"
-... python3 -m briciola_server users | reset-password <name>
+... python3 -m briciola_server users | reset-password <name>     (invite takes --days N)
 ```
+
+Invites can also be made, listed and cancelled from dash.quezka.uk: the server offers a small admin API on the
+home network only (`/etc/briciola.env`: `BRICIOLA_ADMIN_TOKEN`, `BRICIOLA_ADMIN_ARGS=--admin <lan ip>:8092`).
 
 Passwords are stored with scrypt; sessions are HttpOnly cookies. Tests: `cd server && python3 -m unittest`.
 Local try-out: `cd server && python3 -m briciola_server --db /tmp/b.db serve --port 8138 --insecure-cookie --static ..`

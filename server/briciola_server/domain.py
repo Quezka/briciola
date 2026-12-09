@@ -31,6 +31,10 @@ def check_password(password: str, username: str = "") -> str:
     return password
 
 
+def new_invite_id() -> str:
+    return secrets.token_hex(5)
+
+
 def new_invite() -> str:
     # 4 groups of 4, no look-alike letters
     alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
