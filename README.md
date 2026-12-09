@@ -32,3 +32,20 @@ the server.
 ## Licence
 
 GPL-3.0-only. Food data from Open Food Facts is under the Open Database Licence.
+
+
+## Accounts and sync
+
+Briciola keeps each person's data in their own account on a small server (`server/`, Python standard library only, SQLite),
+with an offline copy on the phone that syncs when there is a connection. New accounts need an invite code.
+
+On the server (as root):
+
+```
+sh /opt/briciola/deploy/install.sh                                   # install or update
+cd /opt/briciola/server && sudo -u briciola BRICIOLA_DB=/var/lib/briciola/briciola.db python3 -m briciola_server invite "for Luky"
+... python3 -m briciola_server users | reset-password <name>
+```
+
+Passwords are stored with scrypt; sessions are HttpOnly cookies. Tests: `cd server && python3 -m unittest`.
+Local try-out: `cd server && python3 -m briciola_server --db /tmp/b.db serve --port 8138 --insecure-cookie --static ..`

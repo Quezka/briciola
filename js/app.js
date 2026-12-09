@@ -1,5 +1,6 @@
 // briciola: ui ; one module, hash pages, event delegation on data-act
-import { db, uid } from "./db.js";
+import { db, uid, useAccount, whenWritten } from "./db.js";
+import { account, startSync, syncNow, syncSoon, syncEvents } from "./sync.js";
 import { t, setLang, getLang } from "./i18n.js";
 import * as N from "./nutrition.js";
 import { STARTERS, starterRecipe, basicFoods } from "./data.js";
@@ -570,11 +571,21 @@ async function viewProfile() {
       ${seg("big", s.big, [[false, "Normale"], [true, "Grande"]])}
       <label class="check"><input type="checkbox" data-act="contrast" ${s.contrast ? "checked" : ""}><span>${t("Contrasto alto")}</span></label>
       <h4>${t("Lingua")}</h4>${seg("lang", s.lang, [["it", "Italiano"], ["en", "English"]])}</section>
-    <section class="card"><h3>${t("I tuoi dati")}</h3><p class="hint">${t("Tutto resta su questo telefono.")}</p>
+    <section class="card"><h3>${t("Account")}</h3>
+      <p>${t("Accesso come")} <strong>${esc(account.remembered() || "")}</strong></p>
+      <p class="hint">${t("I dati sono salvati nel tuo account e su questo telefono, anche offline.")}</p>
+      <details><summary>${t("Cambia password")}</summary>
+        <label>${t("Password attuale")}<input id="p-old" type="password" autocomplete="current-password"></label>
+        <label>${t("Nuova password")}<input id="p-new" type="password" autocomplete="new-password" minlength="10"></label>
+        <p class="hint err" id="p-err"></p>
+        <button class="tonal" data-act="password">${t("Cambia password")}</button></details>
+      <button class="text danger" data-act="logout">${t("Esci")}</button></section>
+    <section class="card"><h3>${t("I tuoi dati")}</h3>
       <div class="actions wrap"><button class="tonal" data-act="export">${t("Esporta backup")}</button>
       <label class="tonal file">${t("Importa backup")}<input id="import" type="file" accept="application/json,.json" hidden></label>
       <button class="text danger" data-act="wipe">${t("Cancella tutto")}</button></div></section>
-    <p class="foot">Briciola · <a href="https://world.openfoodfacts.org" rel="noopener" target="_blank">Open Food Facts</a> (ODbL)</p>`;
+    <p class="foot">Briciola · <a href="https://world.openfoodfacts.org" rel="noopener" target="_blank">Open Food Facts</a> (ODbL)</p>
+    ${signHtml()}`;
 }
 
 function readBody() {
@@ -813,6 +824,28 @@ const actions = {
   async close() {
     closeSheet();
   },
+  async "toggle-signup"() {
+    S.signingUp = !S.signingUp;
+    showLogin();
+  },
+  async password() {
+    const err = $("#p-err");
+    err.textContent = "";
+    try {
+      await account.changePassword($("#p-old").value, $("#p-new").value);
+      toast(t("Password cambiata."));
+      render();
+    } catch (e) {
+      err.textContent = t(e.message);
+    }
+  },
+  async logout() {
+    if (!confirm(t("Uscire? I dati restano nel tuo account."))) return;
+    await syncNow();
+    await db.forget();
+    await account.logOut();
+    location.reload();
+  },
 };
 
 document.addEventListener("click", async (ev) => {
@@ -886,10 +919,67 @@ document.addEventListener("visibilitychange", () => {
   S.lastSeen = today();
 });
 
-async function start() {
+// ---- account ----
+
+function loginHtml() {
+  const up = S.signingUp;
+  return `<section class="login"><img src="icons/icon.svg" alt="" width="72" height="72"><h1>Briciola</h1>
+    <p class="hint">${t(up ? "Crea il tuo account con il codice invito." : "Accedi al tuo account.")}</p>
+    <form id="login" class="card">
+      ${up ? `<label>${t("Codice invito")}<input id="l-invite" autocomplete="off" autocapitalize="none" required></label>` : ""}
+      <label>${t("Nome utente")}<input id="l-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>${t("Password")}<input id="l-pass" type="password" autocomplete="${up ? "new-password" : "current-password"}" required minlength="${up ? 10 : 1}"></label>
+      <p class="hint err" id="l-err"></p>
+      <button class="filled" type="submit">${t(up ? "Crea account" : "Entra")}</button>
+    </form>
+    <button class="text" data-act="toggle-signup">${t(up ? "Ho già un account" : "Ho un codice invito")}</button>
+    ${signHtml()}</section>`;
+}
+
+function signHtml() {
+  return `<p class="sign">${t("Fatto da")} <a href="https://signetstudio.quezka.uk" rel="noopener" target="_blank">Signet Studio</a></p>`;
+}
+
+function showLogin() {
+  document.body.classList.add("signed-out");
+  main().innerHTML = loginHtml();
+  $("#l-user")?.focus();
+}
+
+async function enter(username) {
+  useAccount(username);
+  whenWritten(syncSoon);
+  syncEvents(async () => { await loadSettings(); render(); }, (state) => {
+    if (state === "login") { account.logOut().then(() => location.reload()); }
+    document.body.dataset.sync = state;
+  });
+  document.body.classList.remove("signed-out");
   await loadSettings();
   S.lastSeen = today();
   await render();
+  startSync();
+}
+
+document.addEventListener("submit", async (ev) => {
+  if (ev.target.id !== "login") return;
+  ev.preventDefault();
+  const user = $("#l-user").value.trim();
+  const pass = $("#l-pass").value;
+  const err = $("#l-err");
+  err.textContent = "";
+  try {
+    const name = S.signingUp ? await account.signUp($("#l-invite").value.trim(), user, pass) : await account.logIn(user, pass);
+    await enter(name);
+    await syncNow();
+  } catch (e) {
+    err.textContent = navigator.onLine ? t(e.message) : t("Sei offline. Collegati per accedere.");
+  }
+});
+
+async function start() {
+  const user = await account.check();
+  if (user) await enter(user);
+  else showLogin();
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
