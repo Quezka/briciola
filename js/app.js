@@ -1,7 +1,7 @@
 // briciola: ui ; one module, hash pages, event delegation on data-act
 import { db, uid, useAccount, whenWritten } from "./db.js?v=4";
 import { account, startSync, syncNow, syncSoon, syncEvents } from "./sync.js?v=4";
-import { t, setLang, getLang } from "./i18n.js";
+import { t, setLang, getLang } from "./i18n.js?v=4";
 import * as N from "./nutrition.js?v=4";
 import { STARTERS, starterRecipe, basicFoods } from "./data.js?v=4";
 import { searchOnline, byBarcode } from "./off.js?v=4";
