@@ -1,5 +1,5 @@
 // account api + sync with the server (/api) ; works offline, catches up when back online
-import { db } from "./db.js?v=4";
+import { db } from "./db.js?v=5";
 
 const USER = "briciola.user";
 

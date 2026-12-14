@@ -47,6 +47,10 @@ const EN = {
   "Niente qui. Tocca + per aggiungere.": "Nothing here. Tap + to add.", "porzione": "serving",
   "Ieri": "Yesterday", "Domani": "Tomorrow", "Imposta il tuo obiettivo nel Profilo.": "Set your goal in Profile.",
   "Aggiunto!": "Added!", "Salvata!": "Saved!", "Dai un nome.": "Give it a name.", "Numeri non validi.": "Numbers aren't valid.",
+  "Giorno prima": "Previous day", "Giorno dopo": "Next day", "Indietro": "Back",
+  "Nessuna ricetta trovata.": "No recipes found.", "Ricetta non trovata.": "Recipe not found.", "Tutte le ricette": "All recipes",
+  "La lista è vuota. Aggiungi gli ingredienti da una ricetta.": "The list is empty. Add the ingredients from a recipe.",
+  "Scegli una ricetta": "Pick a recipe",
   "Pasto": "Meal", "Ciao": "Hi", "Pronta a mangiare bene?": "Ready to eat well?",
 };
 
