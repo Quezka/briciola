@@ -1,10 +1,10 @@
 // briciola: ui ; one module, hash pages, event delegation on data-act
-import { db, uid, useAccount, whenWritten } from "./db.js?v=4";
-import { account, startSync, syncNow, syncSoon, syncEvents } from "./sync.js?v=4";
-import { t, setLang, getLang } from "./i18n.js?v=4";
-import * as N from "./nutrition.js?v=4";
-import { STARTERS, starterRecipe, basicFoods } from "./data.js?v=4";
-import { searchOnline, byBarcode } from "./off.js?v=4";
+import { db, uid, useAccount, whenWritten } from "./db.js?v=5";
+import { account, startSync, syncNow, syncSoon, syncEvents } from "./sync.js?v=5";
+import { t, setLang, getLang } from "./i18n.js?v=5";
+import * as N from "./nutrition.js?v=5";
+import { STARTERS, starterRecipe, basicFoods } from "./data.js?v=5";
+import { searchOnline, byBarcode } from "./off.js?v=5";
 
 const MEALS = [["colazione", "Colazione"], ["pranzo", "Pranzo"], ["cena", "Cena"], ["spuntini", "Spuntini"]];
 const ACTIVITY = [[1.2, "Quasi sempre seduta"], [1.375, "Un po' di sport"], [1.55, "Attiva"], [1.725, "Molto attiva"]];
@@ -46,6 +46,19 @@ function today() {
   return N.iso(new Date());
 }
 
+// empty state = icon + one line + main action (suite rule)
+const ICON = {
+  search: "M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z",
+  book: "M6 2h11a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 4v2h10V6zm0 4v2h10v-2zm0 4v2h6v-2z",
+  basket: "M5.5 9 10 3.2l1.6 1.2L8 9h8l-3.6-4.6L14 3.2 18.5 9H22v2h-1.2l-1.6 9.1A2 2 0 0 1 17.2 22H6.8a2 2 0 0 1-2-1.9L3.2 11H2V9zm3.5 4v6h2v-6zm4 0v6h2v-6z",
+  scale: "M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9zm0 3a6 6 0 0 1 5.9 5h-2.1a4 4 0 0 0-2.8-2.9V10h-2V8.1A4 4 0 0 0 8.2 11H6.1A6 6 0 0 1 12 6z",
+};
+
+function empty(icon, line, action = "") {
+  return `<div class="empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[icon]}"/></svg>
+    <p>${line}</p>${action}</div>`;
+}
+
 function toast(text) {
   const el = $("#toast");
   el.textContent = text;
@@ -77,6 +90,7 @@ function applyLook() {
   root.classList.toggle("contrast", !!s.contrast);
   root.classList.toggle("big", !!s.big);
   document.querySelectorAll("[data-nav]").forEach((a) => (a.querySelector("span").textContent = t(a.dataset.label)));
+  document.querySelector("#sheet .close")?.setAttribute("aria-label", t("Chiudi"));
 }
 
 async function setSetting(key, value) {
@@ -173,9 +187,9 @@ async function viewToday() {
       <button class="tonal" data-act="add" data-meal="${key}">+ ${t("Aggiungi")}</button></section>`;
   }).join("");
   const glasses = Array.from({ length: Math.max(target, water) }, (_, i) =>
-    `<button class="glass ${i < water ? "full" : ""}" data-act="water" data-n="${i < water ? i : i + 1}" aria-label="${i + 1}"></button>`).join("");
-  return `<header class="top"><button class="icon" data-act="day" data-d="-1" aria-label="‹">‹</button>
-      <h1>${esc(dayName(S.day))}</h1><button class="icon" data-act="day" data-d="1" aria-label="›">›</button></header>
+    `<button class="glass ${i < water ? "full" : ""}" data-act="water" data-n="${i < water ? i : i + 1}" aria-label="${i + 1} ${t("bicchieri")}" aria-pressed="${i < water}"></button>`).join("");
+  return `<header class="top"><button class="icon" data-act="day" data-d="-1" aria-label="${t("Giorno prima")}">‹</button>
+      <h1>${esc(dayName(S.day))}</h1><button class="icon" data-act="day" data-d="1" aria-label="${t("Giorno dopo")}">›</button></header>
     <section class="card summary">
       ${ring(eaten.kcal, goal && goal.kcal)}
       <div class="macros">
@@ -238,7 +252,8 @@ async function searchSheetHtml() {
       <small>${fmt(N.recipeTotals(r).serving.kcal)} kcal ${t("a porzione")}</small></button></li>`).join(""))}
     ${section("Recenti", recent.map((f) => foodRow(f, "recent")).join(""))}
     ${section("Alimenti base", basics.map((f) => foodRow(f, "basic")).join(""))}
-    ${!S.online.length && !recent.length && !basics.length && !recipes.length ? `<p class="hint">${t("Nessun risultato.")}</p>` : ""}`;
+    ${!S.online.length && !recent.length && !basics.length && !recipes.length ? empty("search", t("Nessun risultato."),
+      `<button class="filled" data-act="new-food">+ ${t("Alimento nuovo")}</button>`) : ""}`;
 }
 
 async function openSearch(pick) {
@@ -394,18 +409,19 @@ async function viewRecipes() {
     <div class="search"><input id="rq" type="search" placeholder="${t("Ricette")}…" value="${esc(S.recipeQuery)}"></div>
     <label class="pantry">${t("Cucina con quello che hai")}<input id="pantry" placeholder="${t("es. pasta, uova, spinaci")}" value="${esc(S.pantry)}"></label>
     <div class="chips">${chip("", t("Tutte"))}${chip("__mine", t("Le mie"))}${tags.map((tg) => chip(tg, tg)).join("")}</div>
-    <ul class="recipes">${cards || `<p class="hint">${t("Nessun risultato.")}</p>`}</ul>
+    ${cards ? `<ul class="recipes">${cards}</ul>` : empty("book", t("Nessuna ricetta trovata."),
+      `<button class="filled" data-act="new-recipe">+ ${t("Ricetta nuova")}</button>`)}
     <button class="fab" data-act="new-recipe" aria-label="${t("Ricetta nuova")}">+</button>`;
 }
 
 async function viewRecipe(id) {
   const r = await recipe(id);
-  if (!r) return `<p class="hint">${t("Nessun risultato.")}</p>`;
+  if (!r) return empty("book", t("Ricetta non trovata."), `<a class="filled" href="#ricette">${t("Tutte le ricette")}</a>`);
   const tot = N.recipeTotals(r);
   const per = tot.serving;
   const ing = r.ingredients.map((i) => `<li><span>${esc(i.name)}</span><b>${fmt(i.grams)} g</b></li>`).join("");
   const steps = (r.steps || []).map((s) => `<li>${esc(s)}</li>`).join("");
-  return `<header class="top"><a class="icon" href="#ricette" aria-label="‹">‹</a><h1>${esc(r.name)}</h1></header>
+  return `<header class="top"><a class="icon" href="#ricette" aria-label="${t("Indietro")}">‹</a><h1>${esc(r.name)}</h1></header>
     ${r.photo ? `<img class="hero" src="${esc(r.photo)}" alt="">` : ""}
     <section class="card summary-line"><b>${fmt(per.kcal)} kcal</b><span>${t("a porzione")}</span>
       <span>P ${fmt(per.protein, 1)} g · C ${fmt(per.carbs, 1)} g · G ${fmt(per.fat, 1)} g</span>
@@ -489,9 +505,11 @@ async function viewShopping() {
   const rows = list.map((i) => `<li><label class="check"><input type="checkbox" data-act="tick" data-name="${esc(i.name)}" ${ticks.has(i.name) ? "checked" : ""}>
     <span>${esc(i.name)}</span><b>${fmt(i.grams)} g</b></label></li>`).join("");
   const from = resolved.map((x) => `<li>${esc(x.recipe.name)} · ${fmt(x.servings)} ${t("Porzioni").toLowerCase()}</li>`).join("");
-  return `<header class="top"><a class="icon" href="#ricette" aria-label="‹">‹</a><h1>${t("Lista della spesa")}</h1></header>
-    <section class="card"><ul class="shopping">${rows || `<p class="hint">${t("Niente qui. Tocca + per aggiungere.")}</p>`}</ul>
-      <div class="actions"><button class="text" data-act="shop-clear">${t("Svuota")}</button><button class="tonal" data-act="shop-copy">${t("Copia")}</button></div></section>
+  return `<header class="top"><a class="icon" href="#ricette" aria-label="${t("Indietro")}">‹</a><h1>${t("Lista della spesa")}</h1></header>
+    ${rows ? `<section class="card"><ul class="shopping">${rows}</ul>
+      <div class="actions"><button class="text" data-act="shop-clear">${t("Svuota")}</button><button class="tonal" data-act="shop-copy">${t("Copia")}</button></div></section>`
+    : `<section class="card">${empty("basket", t("La lista è vuota. Aggiungi gli ingredienti da una ricetta."),
+      `<a class="filled" href="#ricette">${t("Scegli una ricetta")}</a>`)}</section>`}
     ${from ? `<section class="card"><h3>${t("Ricette")}</h3><ul class="plain">${from}</ul></section>` : ""}`;
 }
 
@@ -521,7 +539,7 @@ async function viewProgress() {
       <div><b>${fmt(avg)}</b><small>${t("Media 7 giorni")} kcal</small></div></section>
     <section class="card"><h3>kcal</h3><div class="week">${goalLine}${bars}</div></section>
     <section class="card"><h3>${t("Peso")}</h3>
-      ${weights.length > 1 ? weightChart(weights.slice(-60)) : weights.length ? "" : `<p class="hint">${t("Ancora nessun peso registrato.")}</p>`}
+      ${weights.length > 1 ? weightChart(weights.slice(-60)) : weights.length ? "" : empty("scale", t("Ancora nessun peso registrato."))}
       <div class="search"><input id="w-kg" type="number" inputmode="decimal" step="0.1" placeholder="${t("Peso kg")}" value="${last && last.day === now ? fmt(last.kg, 1) : ""}">
       <button class="filled" data-act="save-weight">${t("Registra il peso")}</button></div>
       ${last ? `<p class="hint">${fmt(last.kg, 1)} kg · ${esc(dayName(last.day))}</p>` : ""}</section>`;
@@ -568,7 +586,7 @@ async function viewProfile() {
       <button class="filled" data-act="save-goal">${t("Salva")}</button></section>
     <section class="card"><h3>${t("Aspetto")}</h3>
       ${seg("theme", s.theme, [["auto", "Automatico"], ["light", "Chiaro"], ["dark", "Scuro"]])}
-      ${seg("big", s.big, [[false, "Normale"], [true, "Grande"]])}
+      <h4>${t("Testo")}</h4>${seg("big", s.big, [[false, "Normale"], [true, "Grande"]])}
       <label class="check"><input type="checkbox" data-act="contrast" ${s.contrast ? "checked" : ""}><span>${t("Contrasto alto")}</span></label>
       <h4>${t("Lingua")}</h4>${seg("lang", s.lang, [["it", "Italiano"], ["en", "English"]])}</section>
     <section class="card"><h3>${t("Account")}</h3>
